@@ -1,5 +1,9 @@
 # Netlify quote form
 
+Historical setup notes. The local component is now prepared for Web3Forms, pending
+its public key and recipient setup. See [the Web3Forms setup notes](./web3forms-quote-form.md)
+for the current implementation. These Netlify instructions describe the previous backend.
+
 The homepage, services index and three service pages use `src/components/Home/HomeQuote.astro`.
 The services pages include it through `src/layouts/TransportLayout.astro`.
 

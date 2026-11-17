@@ -1,0 +1,16 @@
+{
+  "liveSubmissions": 0,
+  "checks": [
+    "Required/contact validation and missing key block requests",
+    "http-error: no success, values retained, retry enabled",
+    "rejected: no success, values retained, retry enabled",
+    "invalid-json: no success, values retained, retry enabled",
+    "network: no success, values retained, retry enabled",
+    "Pending duplicate suppression, accepted response and email reply-to",
+    "All nine routes: fields, defaults, source attribution, phone-only requests and HTML fallback action",
+    "Filled honeypot sends no request",
+    "Timeout keeps details and explains uncertain receipt",
+    "Astro navigation initializes one submission handler",
+    "No JavaScript: native POST markup and visible fields retained; no live submission"
+  ]
+}

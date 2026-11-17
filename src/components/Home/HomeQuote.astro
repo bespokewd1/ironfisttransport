@@ -1,5 +1,6 @@
 ---
 import { BUSINESS } from "@data/client";
+import web3forms from "@data/web3forms.json";
 import HomeIcon from "./HomeIcon.astro";
 
 interface Props {
@@ -27,10 +28,13 @@ const formName = "transport-quote";
 		<div class="quote-grid">
 			<div id="quote" class="quote-panel" tabindex="-1" aria-labelledby="quote-form-title">
 				<div class="form-heading"><h3 id="quote-form-title">Request a quote</h3><p>Send your pickup, destination and load details. We'll contact you to discuss the move.</p></div>
-				<form class="quote-form" name={formName} method="POST" enctype="application/x-www-form-urlencoded" data-netlify="true" netlify-honeypot="bot-field" data-quote-form data-astro-reload aria-label="Transport quote request">
-					<input type="hidden" name="form-name" value={formName} />
+				<form class="quote-form" name={formName} action="https://api.web3forms.com/submit" method="POST" enctype="application/x-www-form-urlencoded" data-quote-form data-astro-reload aria-label="Transport quote request">
+					<input type="hidden" name="access_key" value={web3forms.accessKey} />
+					<input type="hidden" name="subject" value={web3forms.subject} />
+					<input type="hidden" name="from_name" value={web3forms.fromName} />
 					<input type="hidden" name="source-page" value={Astro.url.pathname} />
-					<div hidden><label>Leave this field empty<input name="bot-field" tabindex="-1" autocomplete="off" /></label></div>
+					{/* Web3Forms deprecates this honeypot; stronger spam protection is a separate setup decision. */}
+					<input type="checkbox" name="botcheck" hidden tabindex="-1" autocomplete="off" />
 					<div class="field"><label for="quote-name">Your name <span aria-hidden="true">*</span></label><input id="quote-name" name="name" autocomplete="name" maxlength="80" required /></div>
 					<div class="field"><label for="quote-contact">Phone or email <span aria-hidden="true">*</span></label><input id="quote-contact" name="contact" maxlength="120" aria-describedby="contact-help" required /><span id="contact-help" class="field-help">How should we get back to you?</span></div>
 					<div class="field"><label for="quote-pickup">Pickup city or postal code <span aria-hidden="true">*</span></label><input id="quote-pickup" name="pickup" maxlength="120" required /></div>
@@ -74,6 +78,7 @@ const formName = "transport-quote";
 
 		const controller = new AbortController();
 		const options = { signal: controller.signal };
+		let accepted = false;
 
 		form.addEventListener("input", (event) => {
 			const field = event.target;
@@ -82,7 +87,7 @@ const formName = "transport-quote";
 
 		form.addEventListener("submit", async (event) => {
 			event.preventDefault();
-			if (submit.disabled) return;
+			if (submit.disabled || accepted) return;
 
 			for (const name of ["name", "contact", "pickup", "delivery", "load"]) {
 				const field = form.elements.namedItem(name) as HTMLInputElement | HTMLTextAreaElement;
@@ -97,8 +102,17 @@ const formName = "transport-quote";
 			contact.setCustomValidity(isEmail || isPhone ? "" : "Enter a valid email address or phone number.");
 			if (!form.reportValidity()) return;
 
-			const body = new URLSearchParams();
-			new FormData(form).forEach((value, name) => body.append(name, String(value)));
+			const payload = Object.fromEntries(new FormData(form)) as Record<string, string>;
+			if (!payload.access_key?.trim()) {
+				status.hidden = false;
+				status.dataset.state = "error";
+				status.textContent = "Online quote requests are temporarily unavailable. Please call or email us using the contact details on this page.";
+				status.focus({ preventScroll: true });
+				return;
+			}
+			if (payload.botcheck) return;
+			// The visible contact field also accepts phone numbers. Only emails can be reply-to addresses.
+			if (isEmail) payload.email = value;
 			submit.disabled = true;
 			submitLabel.textContent = "Sending...";
 			form.setAttribute("aria-busy", "true");
@@ -106,15 +120,22 @@ const formName = "transport-quote";
 			status.dataset.state = "pending";
 			status.textContent = "Sending your quote request...";
 
+			const requestController = new AbortController();
+			const abortRequest = () => requestController.abort();
+			controller.signal.addEventListener("abort", abortRequest, { once: true });
+			const timeout = window.setTimeout(abortRequest, 20000);
 			try {
-				const response = await fetch("/", {
+				const response = await fetch(form.action, {
 					method: "POST",
-					headers: { "Content-Type": "application/x-www-form-urlencoded" },
-					body: body.toString(),
-					signal: controller.signal,
+					headers: { "Content-Type": "application/json", Accept: "application/json" },
+					body: JSON.stringify(payload),
+					signal: requestController.signal,
 				});
-				if (!response.ok) throw new Error("Quote submission failed");
+				const result = await response.json();
+				if (!response.ok || result?.success !== true) throw new Error("Quote submission not accepted");
+				if (controller.signal.aborted) return;
 
+				accepted = true;
 				form.hidden = true;
 				status.dataset.state = "success";
 				status.textContent = "Thank you. Your quote request has been sent. We'll contact you to discuss the move. Your requested date is not a confirmed booking.";
@@ -122,11 +143,15 @@ const formName = "transport-quote";
 			} catch {
 				if (controller.signal.aborted) return;
 				status.dataset.state = "error";
-				status.textContent = "We couldn't confirm your request was sent. Your details are still here. Please try again, or call or email us directly.";
+				status.textContent = requestController.signal.aborted
+					? "We couldn't confirm whether your request was received. Your details are still here. Please call or email us before submitting again."
+					: "We couldn't confirm your request was sent. Your details are still here. Please try again, or call or email us directly.";
 				status.focus({ preventScroll: true });
 			} finally {
-				submit.disabled = false;
-				submitLabel.textContent = "Send quote request";
+				window.clearTimeout(timeout);
+				controller.signal.removeEventListener("abort", abortRequest);
+				submit.disabled = accepted;
+				submitLabel.textContent = accepted ? "Request sent" : "Send quote request";
 				form.removeAttribute("aria-busy");
 			}
 		}, options);
