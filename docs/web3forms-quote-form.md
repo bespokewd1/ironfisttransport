@@ -8,18 +8,20 @@ pages, About, Our Work, Industries and Service Areas.
 ## Setup still required
 
 1. Link and verify `BUSINESS.email` from `src/data/client.ts` in Web3Forms.
-2. Create the separate Iron Fist Transport form and explicitly select that verified
-   email as its notification recipient. Do not leave the agency email selected.
-3. Put this form's public access key in `src/data/web3forms.json` under `accessKey`.
-   It is intentionally included in generated HTML. Never put private account API keys there.
+2. Explicitly select that verified email as the Iron Fist form's notification
+   recipient. Do not leave the agency email selected.
+3. The user supplied the form's public access key, now configured in
+   `src/data/web3forms.json` under `accessKey`. It is intentionally included in
+   generated HTML. Never put private account API keys there.
 4. Decide stronger spam protection. The hidden `botcheck` checkbox is a deprecated
    honeypot, not reliable spam prevention. No captcha or new visible field is added.
 5. Rebuild, run the mock checks, and deploy only when authorized and the notification
    recipient is verified and selected. Retain both hosting pipelines during migration.
 6. Submit an authorized live test and confirm actual inbox delivery after deployment.
 
-The key is currently blank. JavaScript submissions display an unavailable message
-and send no request until it is configured. Do not deploy this incomplete setup.
+The public key is configured. Actual API acceptance and inbox delivery remain untested.
+If the key is removed, JavaScript submissions display an unavailable message and send
+no request. Deployment still waits for recipient verification and explicit selection.
 
 ## Submission behavior
 

@@ -2,6 +2,22 @@
 
 Updated 2026-11-17.
 
+## Latest status: real public form key configured
+
+The user created the Iron Fist Web3Forms form and supplied its public access key.
+Added it to `src/data/web3forms.json`. This supersedes earlier blank-key and
+form-not-created status entries below, which remain as the progress history.
+The public form key is intentionally included in the generated HTML.
+
+Updated the mock check to clear the configured key explicitly for its missing-key
+case. Production build and all mocked checks passed again with zero live submissions.
+Design and visible fields remain unchanged. Updated the setup documentation.
+
+Recipient linking, verification and explicit selection remain user-managed and have
+not been verified here. Actual API acceptance and inbox delivery remain untested.
+The user authorized committing these key/configuration follow-up changes. They are
+included in the follow-up commit. No push or deployment; live delivery remains unverified.
+
 ## Scope and authorization
 
 The original playbook is saved unchanged in [handoff.md](./handoff.md).

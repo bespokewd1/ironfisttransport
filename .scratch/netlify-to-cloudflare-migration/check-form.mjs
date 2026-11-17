@@ -57,6 +57,8 @@ try {
   await button.click();
   assert.equal(posts.length, 0);
   await fill();
+  // Exercise missing configuration independently of the real public key in the build.
+  await page.locator('[name=access_key]').evaluate(input => { input.value = ''; });
   await button.click();
   await error.waitFor();
   assert.match(await error.textContent(), /temporarily unavailable/);
