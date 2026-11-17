@@ -32,6 +32,21 @@ try {
       assert.equal(req.method(), 'GET', 'Never POST to the local static server');
       return route.continue();
     }
+    if (url.hostname === 'js.hcaptcha.com') {
+      return route.fulfill({ contentType: 'application/javascript', body: `
+        window.mockCaptcha = { token: '', resets: 0, options: null };
+        window.hcaptcha = {
+          render(container, options) {
+            window.mockCaptcha.options = options;
+            container.innerHTML = '<span>Mock security check</span>';
+            return 'mock-widget';
+          },
+          getResponse() { return window.mockCaptcha.token; },
+          reset() { window.mockCaptcha.token = ''; window.mockCaptcha.resets++; }
+        };
+        window.ironFistCaptchaReady();
+      ` });
+    }
     if (url.href !== 'https://api.web3forms.com/submit' || req.method() !== 'POST') return route.abort();
     posts.push({ payload: req.postDataJSON(), headers: req.headers() });
     if (mode === 'network') return route.abort('failed');
@@ -49,6 +64,8 @@ try {
   }
   async function key() {
     await page.locator('[name=access_key]').evaluate(input => { input.value = 'local-mock-only'; });
+    await page.waitForFunction(() => window.mockCaptcha?.options);
+    await page.evaluate(() => { window.mockCaptcha.token = 'mock-captcha-token'; });
   }
   await page.goto(origin);
   await button.click();
@@ -66,16 +83,31 @@ try {
   checks.push('Required/contact validation and missing key block requests');
 
   await key();
+  await page.evaluate(() => { window.mockCaptcha.token = ''; });
+  await button.click(); await error.waitFor();
+  assert.match(await error.textContent(), /complete the security check/);
+  assert.equal(posts.length, 0);
+  await key();
+  await page.evaluate(() => { window.mockCaptcha.token = ''; window.mockCaptcha.options['expired-callback'](); });
+  assert.match(await error.textContent(), /expired/);
+  await button.click();
+  assert.equal(posts.length, 0);
+  await page.evaluate(() => window.mockCaptcha.options['error-callback']());
+  assert.match(await error.textContent(), /couldn't finish/);
+  checks.push('Missing/expired captcha blocks submission and widget errors show recovery');
   for (const failure of ['http-error', 'rejected', 'invalid-json', 'network']) {
+    await key();
     mode = failure;
     await button.click();
     await error.waitFor();
     assert.equal(await page.locator('[name=name]').inputValue(), 'Local QA only');
     assert.ok(await button.isEnabled());
     assert.equal(await page.locator('[data-quote-form]').getAttribute('aria-busy'), null);
+    assert.equal(await page.evaluate(() => window.mockCaptcha.token), '');
     checks.push(`${failure}: no success, values retained, retry enabled`);
   }
   mode = 'pending';
+  await key();
   const before = posts.length;
   await button.click();
   await page.waitForFunction(() => document.querySelector('[data-quote-form]').getAttribute('aria-busy') === 'true');
@@ -89,6 +121,7 @@ try {
   assert.ok(await page.locator('[data-quote-form]').isHidden());
   assert.ok(await button.isDisabled());
   assert.equal(posts.at(-1).payload.email, 'qa@example.com');
+  assert.equal(posts.at(-1).payload['h-captcha-response'], 'mock-captcha-token');
   assert.equal(posts.at(-1).headers['content-type'], 'application/json');
   assert.equal(posts.at(-1).headers.accept, 'application/json');
   checks.push('Pending duplicate suppression, accepted response and email reply-to');
@@ -117,18 +150,11 @@ try {
 
   await page.goto(origin);
   await fill(); await key();
-  await page.locator('[name=botcheck]').evaluate(input => { input.checked = true; });
-  const beforeBot = posts.length;
-  await button.click();
-  assert.equal(posts.length, beforeBot);
-  checks.push('Filled honeypot sends no request');
-
   // Speed up only the request timeout, preserving all other application timers.
   await page.evaluate(() => {
     const original = window.setTimeout;
     window.setTimeout = (fn, ms, ...args) => original(fn, ms === 20000 ? 30 : ms, ...args);
   });
-  await page.locator('[name=botcheck]').evaluate(input => { input.checked = false; });
   mode = 'pending';
   await button.click();
   await error.waitFor();
@@ -147,6 +173,16 @@ try {
   checks.push('Astro navigation initializes one submission handler');
   await context.close();
 
+  const blocked = await browser.newContext();
+  await blocked.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+  const blockedPage = await blocked.newPage();
+  await blockedPage.goto(origin);
+  const blockedStatus = blockedPage.locator('[data-quote-status][data-state=error]');
+  await blockedStatus.waitFor();
+  assert.match(await blockedStatus.textContent(), /couldn't load/);
+  checks.push('Blocked captcha script shows reload and direct-contact recovery');
+  await blocked.close();
+
   const noJs = await browser.newContext({ javaScriptEnabled: false });
   await noJs.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const plain = await noJs.newPage();
@@ -154,7 +190,8 @@ try {
   assert.equal(await plain.locator('form').getAttribute('action'), 'https://api.web3forms.com/submit');
   assert.equal(await plain.locator('form').getAttribute('method'), 'POST');
   assert.ok(await plain.locator('[name=contact]').isVisible());
-  checks.push('No JavaScript: native POST markup and visible fields retained; no live submission');
+  assert.match(await plain.locator('noscript').textContent(), /require JavaScript/);
+  checks.push('No JavaScript: direct contact recovery is explained; no live submission');
   await noJs.close();
 } finally {
   await browser.close();

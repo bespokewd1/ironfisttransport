@@ -20,6 +20,32 @@ included in the follow-up commit. No push or deployment; live delivery remains u
 
 ## Scope and authorization
 
+### Latest follow-up: hCaptcha
+
+The user requested captcha integration after showing the available Web3Forms options.
+Added compact hCaptcha using Web3Forms' documented shared free sitekey, explicit SDK
+loading and per-page rendering in `src/js/quote-captcha.ts`. Removed the deprecated
+honeypot. The existing seven fields and full CSS match HEAD exactly.
+
+Requests require a captcha token, submitted as `h-captcha-response`. Reset the widget
+after each request and on navigation. Expiry, SDK loading failure and challenge errors
+show recovery instructions. No-JavaScript visitors receive direct-contact guidance.
+
+Build and extended mocked checks passed, including missing/expired token blocking,
+token inclusion, reset on request completion, SDK failure and Astro navigation across
+the existing nine-route checks. Tests use a mocked SDK and intercepted submissions.
+No real challenge or inbox delivery was tested. Detector found existing CSS advisories only.
+
+The user must select hCaptcha in Web3Forms and save that section in coordination with
+deployment of this code. Enabling it while the old deployed code lacks captcha tokens
+will reject that old code's submissions. Keep the Git-based deployment pipeline.
+
+Screenshots now show the client email verified and selected; saved recipient settings
+and real delivery have not been independently tested. The user authorized committing
+the hCaptcha follow-up and intends to push personally before Cloudflare setup. These
+changes are included in the hCaptcha commit. No agent push or deployment. Earlier
+status entries below are history.
+
 The original playbook is saved unchanged in [handoff.md](./handoff.md).
 Current authorization covers local Web3Forms implementation, preserving the design and
 fields. The user will link the email themselves. Form creation is approved once the

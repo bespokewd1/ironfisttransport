@@ -33,8 +33,6 @@ const formName = "transport-quote";
 					<input type="hidden" name="subject" value={web3forms.subject} />
 					<input type="hidden" name="from_name" value={web3forms.fromName} />
 					<input type="hidden" name="source-page" value={Astro.url.pathname} />
-					{/* Web3Forms deprecates this honeypot; stronger spam protection is a separate setup decision. */}
-					<input type="checkbox" name="botcheck" hidden tabindex="-1" autocomplete="off" />
 					<div class="field"><label for="quote-name">Your name <span aria-hidden="true">*</span></label><input id="quote-name" name="name" autocomplete="name" maxlength="80" required /></div>
 					<div class="field"><label for="quote-contact">Phone or email <span aria-hidden="true">*</span></label><input id="quote-contact" name="contact" maxlength="120" aria-describedby="contact-help" required /><span id="contact-help" class="field-help">How should we get back to you?</span></div>
 					<div class="field"><label for="quote-pickup">Pickup city or postal code <span aria-hidden="true">*</span></label><input id="quote-pickup" name="pickup" maxlength="120" required /></div>
@@ -42,6 +40,8 @@ const formName = "transport-quote";
 					<div class="field"><label for="quote-service">Service <span class="optional">optional</span></label><select id="quote-service" name="service"><option value="" selected={defaultService === ""}>Not sure yet</option><option selected={defaultService === "MOFFETT delivery"}>MOFFETT delivery</option><option selected={defaultService === "Flatbed transportation"}>Flatbed transportation</option><option selected={defaultService === "Power-only trucking"}>Power-only trucking</option></select></div>
 					<div class="field"><label for="quote-date">Preferred date <span class="optional">optional</span></label><input id="quote-date" name="date" type="date" /></div>
 					<div class="field field-wide"><label for="quote-load">What are you moving? <span aria-hidden="true">*</span></label><textarea id="quote-load" name="load" rows="4" maxlength="1500" placeholder="Materials, quantity, weight, dimensions and any offloading or access details" required></textarea></div>
+					<div class="field-wide" data-quote-captcha aria-label="Security check"></div>
+					<noscript><p class="field-wide">Online quote requests require JavaScript for the security check. Please call or email us using the contact details on this page.</p></noscript>
 					<div class="form-actions field-wide"><button class="home-button" type="submit"><span data-submit-label>Send quote request</span><HomeIcon name="arrow" /></button><span>Fields marked * are required.</span></div>
 				</form>
 				<p class="quote-status" data-quote-status role="status" aria-live="polite" aria-atomic="true" tabindex="-1" hidden></p>
@@ -66,6 +66,8 @@ const formName = "transport-quote";
 </section>
 
 <script>
+	import { mountQuoteCaptcha } from "@js/quote-captcha";
+
 	let cleanup = () => {};
 
 	document.addEventListener("astro:page-load", () => {
@@ -74,11 +76,22 @@ const formName = "transport-quote";
 		const status = document.querySelector<HTMLElement>("[data-quote-status]");
 		const submit = form?.querySelector<HTMLButtonElement>("button[type='submit']");
 		const submitLabel = submit?.querySelector<HTMLElement>("[data-submit-label]");
-		if (!form || !status || !submit || !submitLabel) return;
+		const captchaContainer = form?.querySelector<HTMLElement>("[data-quote-captcha]");
+		if (!form || !status || !submit || !submitLabel || !captchaContainer) return;
 
 		const controller = new AbortController();
 		const options = { signal: controller.signal };
 		let accepted = false;
+		let captcha: Awaited<ReturnType<typeof mountQuoteCaptcha>>;
+		const captchaError = (message: string) => {
+			if (controller.signal.aborted || accepted || submit.disabled) return;
+			status.hidden = false;
+			status.dataset.state = "error";
+			status.textContent = message;
+		};
+		void mountQuoteCaptcha(captchaContainer, controller.signal, captchaError)
+			.then((widget) => { captcha = widget; })
+			.catch(() => captchaError("The security check couldn't load. Please reload the page to try again, or call or email us directly."));
 
 		form.addEventListener("input", (event) => {
 			const field = event.target;
@@ -110,7 +123,13 @@ const formName = "transport-quote";
 				status.focus({ preventScroll: true });
 				return;
 			}
-			if (payload.botcheck) return;
+			const token = captcha?.getToken();
+			if (!token) {
+				captchaError("Please complete the security check before sending your quote request. If it isn't available, reload the page or call or email us directly.");
+				status.focus({ preventScroll: true });
+				return;
+			}
+			payload["h-captcha-response"] = token;
 			// The visible contact field also accepts phone numbers. Only emails can be reply-to addresses.
 			if (isEmail) payload.email = value;
 			submit.disabled = true;
@@ -150,6 +169,8 @@ const formName = "transport-quote";
 			} finally {
 				window.clearTimeout(timeout);
 				controller.signal.removeEventListener("abort", abortRequest);
+				// Captcha tokens are single-use; retries require a fresh security check.
+				if (!controller.signal.aborted) captcha?.reset();
 				submit.disabled = accepted;
 				submitLabel.textContent = accepted ? "Request sent" : "Send quote request";
 				form.removeAttribute("aria-busy");
