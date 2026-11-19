@@ -67,6 +67,7 @@ const formName = "transport-quote";
 
 <script>
 	import { mountQuoteCaptcha } from "@js/quote-captcha";
+	import { trackQuoteLead } from "@js/analytics";
 
 	let cleanup = () => {};
 
@@ -155,6 +156,7 @@ const formName = "transport-quote";
 				if (controller.signal.aborted) return;
 
 				accepted = true;
+				trackQuoteLead();
 				form.hidden = true;
 				status.dataset.state = "success";
 				status.textContent = "Thank you. Your quote request has been sent. We'll contact you to discuss the move. Your requested date is not a confirmed booking.";
