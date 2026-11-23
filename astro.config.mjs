@@ -9,7 +9,7 @@ export default defineConfig({
 		ogStudio(),
 		icon(),
 		sitemap({
-			filter: (page) => !page.includes("/admin"),
+			filter: (page) => !page.includes("/admin") && !page.endsWith("/blog-publication.json"),
 			changefreq: "weekly",
 			priority: 0.7,
 		}),

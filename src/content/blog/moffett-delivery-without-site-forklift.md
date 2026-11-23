@@ -3,7 +3,8 @@ title: "No forklift on site? Planning a Moffett delivery in Edmonton"
 seoTitle: "No site forklift? MOFFETT guide"
 description: "No site forklift? Learn how MOFFETT delivery works and what to check before arranging offloading for your load."
 author: "Iron Fist Transport"
-date: 2026-11-10
+date: "2026-11-10T00:00:00-07:00"
+draft: false
 image: "../../assets/images/gallery/trucks/moffetiandtruck.webp"
 imageAlt: "Red MOFFETT forklift mounted at the rear of a flatbed trailer in a dirt equipment yard"
 isFeatured: true

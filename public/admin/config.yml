@@ -1,9 +1,12 @@
-# Use DecapBridge auth (required)
+# Public configuration generated for the Iron Fist DecapBridge site.
 backend:
   name: git-gateway
-  repo: CodeStitchOfficial/Intermediate-Astro-Decap-CMS
+  repo: bespokewd1/ironfisttransport
   branch: main
-  identity_url: https://auth.decapbridge.com/sites/1ea1e8dd-3c54-40d7-bbe1-74af6c8f16f6
+  auth_type: pkce
+  base_url: https://auth.decapbridge.com
+  auth_endpoint: /sites/d6b656c7-6511-450b-91d0-405aaadade51/pkce
+  auth_token_endpoint: /sites/d6b656c7-6511-450b-91d0-405aaadade51/token
   gateway_url: https://gateway.decapbridge.com
 
   # Quickly see who did what (optional)
@@ -15,27 +18,42 @@ backend:
     deleteMedia: Delete “{{path}}” - {{author-name}} <{{author-login}}> via DecapBridge
     openAuthoring: Message {{message}} - {{author-name}} <{{author-login}}> via DecapBridge
 
+auth:
+  email_claim: email
+  first_name_claim: first_name
+  last_name_claim: last_name
+  avatar_url_claim: avatar_url
+
 # Logo for Decap login page. Change url to a link to the image you want to use, no file paths, must be a URL
 logo_url: https://decapbridge.com/decapcms-with-bridge.svg
 
 # Add site link in DecapCMS (optional)
-site_url: https://intermediate-astro-kit-decap-cms.netlify.app
+site_url: https://www.ironfisttransport.ca
+display_url: https://www.ironfisttransport.ca
+publish_mode: editorial_workflow
 
 media_folder: src/assets/images/blog # Location where files will be stored in the repo - we store them in src so that Astro can optimize them.
-public_folder: "@assets/images/blog" # Same folder as above, but using a path alias for easier referencing in the markdown files.
+public_folder: "../../assets/images/blog"
 
 collections:
   - name: "blog" # Used in routes, e.g., /admin/collections/blog. Is also the key when fetching data from the CMS.
     label: "Blog" # Used in the admin dashboard UI
     folder: "src/content/blog" # The path to the folder where the documents are stored
     create: true # Allow users to create new documents in this collection
+    slug: "{{slug}}"
+    summary: "{{title}}"
+    sortable_fields: [date, title]
+    view_groups:
+      - label: Publication hold
+        field: draft
     fields: # The fields for each document
       - { label: "Title", name: "title", widget: "string" }
       - { label: "SEO title", name: "seoTitle", widget: "string", required: false, hint: "Optional shorter title for search and social previews. The business name is appended automatically." }
       - { label: "Description", name: "description", widget: "string" }
-      - { label: "Author", name: "author", widget: "string" }
-      - { label: "Date", name: "date", widget: "datetime" }
-      - { label: "Cover Image", name: "image", widget: "image" }
-      - { label: "Image Caption", name: "imageAlt", widget: "string" }
+      - { label: "Author", name: "author", widget: "string", default: "Iron Fist Transport" }
+      - { label: "Keep unpublished", name: "draft", widget: "boolean", default: true, hint: "Leave on while drafting. Turn off when approved, then publish in the workflow. A future date keeps the article hidden until it is due." }
+      - { label: "Publish date and time", name: "date", widget: "datetime", format: "YYYY-MM-DDTHH:mm:ssZ", picker_utc: false, hint: "Displayed in your device's local timezone. Use Edmonton time when scheduling for the client. The article appears after the first successful deployment at or after this time." }
+      - { label: "Cover Image", name: "image", widget: "image", choose_url: false }
+      - { label: "Image alt text", name: "imageAlt", widget: "string" }
       - { label: "Is it a featured post?", name: "isFeatured", widget: "boolean", default: false }
       - { label: "Body", name: "body", widget: "markdown" }

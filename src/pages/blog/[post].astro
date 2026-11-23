@@ -4,14 +4,15 @@
  **/
 
 // Utils
-import { getCollection, render } from "astro:content";
+import { render } from "astro:content";
+import { getPublishedPosts } from "../../lib/posts";
 
 // Components
 import BlogPostLayout from "@layouts/BlogPostLayout.astro";
 
 // Generates the individual blog pages
 export async function getStaticPaths() {
-	const posts = await getCollection("blog");
+	const posts = await getPublishedPosts();
 	return posts.map((entry) => ({
 		params: { post: entry.id },
 		props: { post: entry },

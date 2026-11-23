@@ -1,6 +1,6 @@
 export function formatDate(date) {
   return new Date(date).toLocaleDateString("en-US", {
-    timeZone: "UTC",
+    timeZone: "America/Edmonton",
     month: "short",
     day: "numeric",
     year: "numeric",
