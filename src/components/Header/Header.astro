@@ -113,14 +113,11 @@ const links = navData.map((entry) => ({
 			group.addEventListener("focusin", () => {
 				if (!pointerFocus && !restoringFocus) openDropdown();
 			}, options);
+			// Only close when focus moves to a known element outside. Safari does not
+			// focus tapped/clicked links, so a null relatedTarget must not close the
+			// panel before the click lands; outside clicks are handled on pointerdown.
 			group.addEventListener("focusout", (event) => {
-				if (event.relatedTarget) {
-					if (!group.contains(event.relatedTarget as Node)) closeDropdown(dropdown);
-				} else {
-					queueMicrotask(() => {
-						if (!group.contains(document.activeElement)) closeDropdown(dropdown);
-					});
-				}
+				if (event.relatedTarget && !group.contains(event.relatedTarget as Node)) closeDropdown(dropdown);
 			}, options);
 		});
 		document.addEventListener("click", resetPointerFocus, options);
@@ -154,14 +151,10 @@ const links = navData.map((entry) => ({
 			}
 			if (!menu.contains(event.target as Node)) closeMenu();
 		}, options);
+		// Same rule as the desktop groups: closing on a null relatedTarget hid the
+		// menu before Safari delivered the tap to the link, cancelling navigation.
 		menu.addEventListener("focusout", (event) => {
-			if (event.relatedTarget) {
-				if (!menu.contains(event.relatedTarget as Node)) closeMenu();
-			} else {
-				queueMicrotask(() => {
-					if (!menu.contains(document.activeElement)) closeMenu();
-				});
-			}
+			if (event.relatedTarget && !menu.contains(event.relatedTarget as Node)) closeMenu();
 		}, options);
 		window.matchMedia("(min-width: 64rem)").addEventListener("change", () => {
 			desktopDropdowns.forEach((dropdown) => closeDropdown(dropdown));
